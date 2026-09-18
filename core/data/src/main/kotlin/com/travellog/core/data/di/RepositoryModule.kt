@@ -1,9 +1,9 @@
 package com.travellog.core.data.di
 
+import com.travellog.core.data.repository.fake.FakeMapRepository
 import com.travellog.core.data.repository.impl.AuthRepositoryImpl
 import com.travellog.core.data.repository.impl.BadgeRepositoryImpl
 import com.travellog.core.data.repository.impl.FriendRepositoryImpl
-import com.travellog.core.data.repository.impl.MapRepositoryImpl
 import com.travellog.core.data.repository.impl.MemoRepositoryImpl
 import com.travellog.core.data.repository.impl.PhotoRepositoryImpl
 import com.travellog.core.data.repository.impl.PlaceRepositoryImpl
@@ -42,9 +42,10 @@ abstract class RepositoryModule {
     @Singleton
     abstract fun bindFriendRepository(impl: FriendRepositoryImpl): FriendRepository
 
+    // TODO: 백엔드 API 확정되면 MapRepositoryImpl로 되돌리기
     @Binds
     @Singleton
-    abstract fun bindMapRepository(impl: MapRepositoryImpl): MapRepository
+    abstract fun bindMapRepository(impl: FakeMapRepository): MapRepository
 
     @Binds
     @Singleton

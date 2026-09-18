@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mapbox.geojson.Point
+import com.travellog.core.model.VisitedCountry
+import com.travellog.core.model.repository.MapRepository
 import com.travellog.feature.map.model.Country
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,6 +26,7 @@ import javax.inject.Inject
 @HiltViewModel
 class GlobeViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val mapRepository: MapRepository,
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -44,17 +47,31 @@ class GlobeViewModel @Inject constructor(
     private val _nearbyCountries = MutableStateFlow<List<Country>>(emptyList())
     val nearbyCountries: StateFlow<List<Country>> = _nearbyCountries
 
+    private val _visitedCountries = MutableStateFlow<List<VisitedCountry>>(emptyList())
+    val visitedCountries: StateFlow<List<VisitedCountry>> = _visitedCountries
+
     // SW(southwest), NE(northeast) — Screen에서 cameraForCoordinateBounds로 줌 자동 계산
     private val _cameraTarget = MutableSharedFlow<Pair<Point, Point>>(extraBufferCapacity = 1)
     val cameraTarget: SharedFlow<Pair<Point, Point>> = _cameraTarget
 
     init {
         loadCountries()
+        loadVisitedCountries()
+    }
+
+    private fun loadVisitedCountries() {
+        viewModelScope.launch {
+            _visitedCountries.value = mapRepository.getVisitedCountries()
+        }
     }
 
     fun onSearchQueryChange(query: String) {
         _searchQuery.value = query
     }
+
+    // 지구본에서 국가 마크 클릭 시 호출 — 바텀시트 표시 및 기록 탭 필터 이동(countryCode)에 필요한 정보를 바로 반환
+    fun onCountryPinClick(countryCode: String): VisitedCountry? =
+        _visitedCountries.value.find { it.countryCode == countryCode }
 
     fun clearNearbyCountries() {
         _nearbyCountries.value = emptyList()
