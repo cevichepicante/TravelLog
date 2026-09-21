@@ -3,6 +3,7 @@ package com.travellog.core.data.di
 import com.travellog.core.data.repository.fake.FakeMapRepository
 import com.travellog.core.data.repository.impl.AuthRepositoryImpl
 import com.travellog.core.data.repository.impl.BadgeRepositoryImpl
+import com.travellog.core.data.repository.impl.CountryRepositoryImpl
 import com.travellog.core.data.repository.impl.FriendRepositoryImpl
 import com.travellog.core.data.repository.impl.MemoRepositoryImpl
 import com.travellog.core.data.repository.impl.PhotoRepositoryImpl
@@ -12,6 +13,7 @@ import com.travellog.core.data.repository.impl.TripRepositoryImpl
 import com.travellog.core.data.repository.impl.UserRepositoryImpl
 import com.travellog.core.model.repository.AuthRepository
 import com.travellog.core.model.repository.BadgeRepository
+import com.travellog.core.model.repository.CountryRepository
 import com.travellog.core.model.repository.FriendRepository
 import com.travellog.core.model.repository.MapRepository
 import com.travellog.core.model.repository.MemoRepository
@@ -37,6 +39,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindBadgeRepository(impl: BadgeRepositoryImpl): BadgeRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCountryRepository(impl: CountryRepositoryImpl): CountryRepository
 
     @Binds
     @Singleton

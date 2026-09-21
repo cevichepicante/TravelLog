@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 @Composable fun TripDetailPlaceholder(tripId: String, onBack: () -> Unit) = ScreenPlaceholder("여행 상세: $tripId")
 @Composable fun SchedulePlaceholder() = ScreenPlaceholder("일정")
 @Composable fun ProfilePlaceholder() = ScreenPlaceholder("프로필")
-@Composable fun AddRecordPlaceholder(onDismiss: () -> Unit) = ScreenPlaceholder("기록 추가")
 
 @Composable
 private fun ScreenPlaceholder(name: String) {

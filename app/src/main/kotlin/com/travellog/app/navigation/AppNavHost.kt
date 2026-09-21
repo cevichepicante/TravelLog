@@ -8,6 +8,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.travellog.feature.addrecord.TripUploadScreen
 import com.travellog.feature.map.GlobeMapScreen
 
 @Composable
@@ -50,9 +51,7 @@ fun AppNavHost(
             ProfilePlaceholder()
         }
         composable(Route.AddRecord.route) {
-            AddRecordPlaceholder(
-                onDismiss = { navController.popBackStack() }
-            )
+            TripUploadScreen()
         }
     }
 }
