@@ -4,18 +4,24 @@ import com.travellog.core.data.mapper.toDomain
 import com.travellog.core.model.Place
 import com.travellog.core.model.PlaceSearchResult
 import com.travellog.core.model.repository.PlaceRepository
+import com.travellog.core.network.api.KakaoLocalApi
 import com.travellog.core.network.api.PlaceApi
 import com.travellog.core.network.dto.place.CreatePlaceRequest
 import com.travellog.core.network.dto.place.UpdatePlaceRequest
 import java.time.Instant
 import javax.inject.Inject
 
+// 국내 장소 검색은 카카오 로컬 API(dapi.kakao.com)로 직접 조회한다.
+// 백엔드 places/search는 국내 커버리지가 없어 createPlace/updatePlace/deletePlace 등 저장 계열에만 사용한다.
 class PlaceRepositoryImpl @Inject constructor(
     private val placeApi: PlaceApi,
+    private val kakaoLocalApi: KakaoLocalApi,
 ) : PlaceRepository {
 
-    override suspend fun searchPlaces(query: String, latitude: Double?, longitude: Double?): List<PlaceSearchResult> =
-        placeApi.searchPlaces(query, latitude, longitude).data.items.map { it.toDomain() }
+    override suspend fun searchPlaces(query: String, latitude: Double?, longitude: Double?): List<PlaceSearchResult> {
+        if (query.isBlank()) return emptyList()
+        return kakaoLocalApi.searchKeyword(query = query, x = longitude, y = latitude).documents.map { it.toDomain() }
+    }
 
     override suspend fun createPlace(
         tripId: String,

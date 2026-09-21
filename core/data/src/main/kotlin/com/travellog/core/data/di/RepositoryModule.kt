@@ -1,9 +1,10 @@
 package com.travellog.core.data.di
 
+import com.travellog.core.data.repository.fake.FakeMapRepository
 import com.travellog.core.data.repository.impl.AuthRepositoryImpl
 import com.travellog.core.data.repository.impl.BadgeRepositoryImpl
+import com.travellog.core.data.repository.impl.CountryRepositoryImpl
 import com.travellog.core.data.repository.impl.FriendRepositoryImpl
-import com.travellog.core.data.repository.impl.MapRepositoryImpl
 import com.travellog.core.data.repository.impl.MemoRepositoryImpl
 import com.travellog.core.data.repository.impl.PhotoRepositoryImpl
 import com.travellog.core.data.repository.impl.PlaceRepositoryImpl
@@ -12,6 +13,7 @@ import com.travellog.core.data.repository.impl.TripRepositoryImpl
 import com.travellog.core.data.repository.impl.UserRepositoryImpl
 import com.travellog.core.model.repository.AuthRepository
 import com.travellog.core.model.repository.BadgeRepository
+import com.travellog.core.model.repository.CountryRepository
 import com.travellog.core.model.repository.FriendRepository
 import com.travellog.core.model.repository.MapRepository
 import com.travellog.core.model.repository.MemoRepository
@@ -40,11 +42,16 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindFriendRepository(impl: FriendRepositoryImpl): FriendRepository
+    abstract fun bindCountryRepository(impl: CountryRepositoryImpl): CountryRepository
 
     @Binds
     @Singleton
-    abstract fun bindMapRepository(impl: MapRepositoryImpl): MapRepository
+    abstract fun bindFriendRepository(impl: FriendRepositoryImpl): FriendRepository
+
+    // TODO: 백엔드 API 확정되면 MapRepositoryImpl로 되돌리기
+    @Binds
+    @Singleton
+    abstract fun bindMapRepository(impl: FakeMapRepository): MapRepository
 
     @Binds
     @Singleton

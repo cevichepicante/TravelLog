@@ -1,9 +1,11 @@
 package com.travellog.core.network.di
 
+import com.travellog.core.network.BuildConfig
 import com.travellog.core.network.TokenProvider
 import com.travellog.core.network.api.AuthApi
 import com.travellog.core.network.api.BadgeApi
 import com.travellog.core.network.api.FriendApi
+import com.travellog.core.network.api.KakaoLocalApi
 import com.travellog.core.network.api.MapApi
 import com.travellog.core.network.api.MemoApi
 import com.travellog.core.network.api.PhotoApi
@@ -12,6 +14,7 @@ import com.travellog.core.network.api.ScheduleApi
 import com.travellog.core.network.api.TripApi
 import com.travellog.core.network.api.UserApi
 import com.travellog.core.network.interceptor.AuthInterceptor
+import com.travellog.core.network.interceptor.KakaoAuthInterceptor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -30,6 +33,7 @@ import javax.inject.Singleton
 object NetworkModule {
 
     private const val BASE_URL = "https://api.travellog.app/v1/"
+    private const val KAKAO_BASE_URL = "https://dapi.kakao.com/"
 
     @Provides
     @Singleton
@@ -107,4 +111,33 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideFriendApi(retrofit: Retrofit): FriendApi = retrofit.create(FriendApi::class.java)
+
+    @Provides
+    @Singleton
+    @KakaoApi
+    fun provideKakaoOkHttpClient(): OkHttpClient {
+        val loggingInterceptor = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BASIC
+        }
+        return OkHttpClient.Builder()
+            .addInterceptor(KakaoAuthInterceptor(BuildConfig.KAKAO_REST_API_KEY))
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
+
+    @Provides
+    @Singleton
+    @KakaoApi
+    fun provideKakaoRetrofit(@KakaoApi okHttpClient: OkHttpClient, json: Json): Retrofit =
+        Retrofit.Builder()
+            .baseUrl(KAKAO_BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(json.asConverterFactory("application/json; charset=UTF-8".toMediaType()))
+            .build()
+
+    @Provides
+    @Singleton
+    fun provideKakaoLocalApi(@KakaoApi retrofit: Retrofit): KakaoLocalApi = retrofit.create(KakaoLocalApi::class.java)
 }
