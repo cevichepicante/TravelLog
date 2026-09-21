@@ -54,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,10 +62,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -125,7 +129,10 @@ fun TripUploadScreen(
                 onPlaceSelected = viewModel::onPlaceSelected,
                 onPlaceRemoved = viewModel::onPlaceRemoved,
             )
-            TripUploadSubmitButton(onClick = { viewModel.uploadTrip() })
+            TripUploadSubmitButton(
+                onClick = { viewModel.uploadTrip() },
+                enabled = uiState.isUploadEnabled,
+            )
         }
     }
 }
@@ -155,6 +162,15 @@ fun TripUploadCountrySelection(
     modifier: Modifier = Modifier,
 ) {
     var isEditing by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(isEditing) {
+        if (isEditing) {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
 
     Column(modifier = modifier) {
         OutlinedTextField(
@@ -162,13 +178,23 @@ fun TripUploadCountrySelection(
             onValueChange = onQueryChange,
             enabled = isEditing,
             label = { Text("나라") },
+            placeholder = { Text("여행한 나라를 검색하세요") },
             trailingIcon = {
-                IconButton(onClick = { isEditing = true }) {
+                IconButton(onClick = {
+                    if (!isEditing) {
+                        if (country.isNotBlank()) {
+                            onQueryChange(country)
+                        }
+                        isEditing = true
+                    }
+                }) {
                     Icon(Icons.Default.Search, contentDescription = "나라 검색")
                 }
             },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
         )
         if (isEditing && results.isNotEmpty()) {
             LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
@@ -705,9 +731,10 @@ private fun SelectedPlaceRow(
 @Composable
 fun TripUploadSubmitButton(
     onClick: () -> Unit,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Button(onClick = onClick, modifier = modifier) {
+    Button(onClick = onClick, enabled = enabled, modifier = modifier) {
         Text("업로드")
     }
 }
