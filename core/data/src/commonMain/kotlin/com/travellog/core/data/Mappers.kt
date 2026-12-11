@@ -40,7 +40,7 @@ import com.travellog.core.network.UploadFileDto
 import com.travellog.core.network.UploadTicketDto
 import com.travellog.core.network.UserDto
 import com.travellog.core.network.VisitedCountryDto
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull

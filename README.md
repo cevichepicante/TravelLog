@@ -10,12 +10,13 @@
 
 | 영역 | 기술 | 사용 위치 |
 |---|---|---|
-| 언어 / UI | Kotlin 2.0, Jetpack Compose (BOM 2024.12), Material3 | 전 화면 |
-| DI | Koin 4.0 | ViewModel, Repository, 네트워크 모듈 |
-| 내비게이션 | Navigation Compose 2.8 | `AppNavHost`: 하단 탭 4개 + 기록 추가 |
-| 지구본 | Mapbox Maps SDK 11.9 (globe projection, 커스텀 스타일) | 지도 탭 |
+| 빌드 | Gradle 9.8, AGP 9.5 (Kotlin 내장), compileSdk 37.1 | 전체 |
+| 언어 / UI | Kotlin 2.5, Jetpack Compose (BOM 2026.12), Material3 | 전 화면 |
+| DI | Koin 4.2 | ViewModel, Repository, 네트워크 모듈 |
+| 내비게이션 | Navigation Compose 2.10 | `AppNavHost`: 하단 탭 4개 + 기록 추가 |
+| 지구본 | Mapbox Maps SDK 11.37 (NDK 27 빌드, globe projection, 커스텀 스타일) | 지도 탭 |
 | 국가 데이터 | `assets/countries.geojson` (258개 피처, ISO3 코드) | 지도 탭 선택·검색, 기록 추가의 나라 선택 |
-| 네트워크 | Ktor 3.0 (KMP), kotlinx.serialization | `core:network`: 자체 API, 카카오 API (임시) |
+| 네트워크 | Ktor 3.6 (KMP), kotlinx.serialization | `core:network`: 자체 API, 카카오 API (임시) |
 | 장소 검색 | Kakao Local API | 기록 추가: 장소 검색 |
 | 미디어 | Activity Result API (포토 피커, 카메라), Coil 2.7 | 기록 추가: 사진·영상 선택과 썸네일 |
 | 로컬 저장 | DataStore Preferences (KMP) | `DataStoreTokenStore`: 인증 토큰 |

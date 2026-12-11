@@ -61,9 +61,10 @@
 - [x] ~~`core:data`: KMP 전환 (DataStore KMP, 플랫폼별 모듈은 `expect/actual`)~~
 - [x] ~~DI: Hilt → Koin (Hilt는 KMP 미지원)~~
 - [ ] 화면 모듈(`feature:*`, `core:ui`)을 Compose Multiplatform으로 전환 (지도 화면은 지구본 인터페이스 뒤로 분리)
-- [ ] 툴체인 업그레이드 (Kotlin 2.0.21 → 최신, AGP, Compose Multiplatform): 최신 Xcode에서 iOS를 빌드하려면 필요
+- [x] ~~툴체인 업그레이드: Kotlin 2.5, AGP 9.5 (Android KMP 플러그인, 내장 Kotlin), Gradle 9.8, compileSdk 37.1, 라이브러리 최신화~~
 - [ ] iOS `CountryRepository` 구현 (앱 번들의 countries.geojson 읽기, 현재는 빈 결과)
-- [ ] 16KB 페이지 크기 대응 (Mapbox 등 네이티브 라이브러리 업그레이드): Android 15+ 기기 경고, Play 출시 요건
+- [x] ~~16KB 페이지 크기 대응: Mapbox `android-ndk27` 11.37, 모든 네이티브 라이브러리 16KB 정렬 확인~~
+- [ ] targetSdk 36 이상으로 올리기 (Play 출시 요건, 동작 변경 검토 필요)
 - [ ] 플랫폼 기능은 `expect/actual`로 분리 (EXIF, 권한, 사진 선택, 영상 썸네일)
 - [ ] 지구본 인터페이스 정의: 공통 화면은 "방문 국가 표시, 나라 탭 이벤트, 카메라 이동"만 알고, 그리기는 플랫폼 구현이 담당
 - [ ] Swift 전용 SDK 래퍼 방침 (Mapbox iOS, 카카오 iOS 로그인): Swift로 감싸 Kotlin에서 호출

@@ -11,10 +11,10 @@
 - 네트워크: Ktor Client + Kotlin Serialization (자체 API, 임시로 Kakao Local API)
 - 날짜·시각: kotlinx-datetime (도메인), 화면 모듈은 아직 java.time 사용
 - 로컬 저장: DataStore Preferences (KMP) / 이미지: Coil
-- 지구본: Mapbox Maps SDK v11 네이티브 (`GlobeMapScreen`). 예전 Cesium WebView 버전은 삭제됨
+- 지구본: Mapbox Maps SDK v11 네이티브, 16KB 페이지 대응 `android-ndk27` 아티팩트 (`GlobeMapScreen`). 예전 Cesium WebView 버전은 삭제됨
 - 백엔드: Hono + Cloudflare Workers (`travellog-api/`, 골격만 있음)
 - 네이버맵·구글맵·Firebase·Health Connect는 의존성만 선언되어 있고 사용하지 않음
-- 최소 SDK 26 / 타겟 SDK 35
+- 빌드: Gradle 9.8, AGP 9.5, Kotlin 2.5 / compileSdk 37.1 (KMP 모듈은 37), 최소 SDK 26, 타겟 SDK 35
 
 ## 아키텍처
 목표 구조 (2026-12 결정): **Kotlin Multiplatform + Compose Multiplatform**으로 Android·iOS의 로직과 대부분의 UI를 공유한다.
@@ -46,6 +46,8 @@ Repository 인터페이스는 `core:model`(Domain)에 정의하고, 구현체는
 - 모듈 간 의존성은 `api`/`implementation` 구분, 순환 의존 금지
 - 새 기능 추가 시 Data → Domain → Presentation 순서로 구현
 - 도메인 레이어(`core:model`)에는 `android.*` import 금지 (순수 Kotlin)
+- AGP 9 규칙: Android 전용 모듈은 Kotlin이 내장되어 `org.jetbrains.kotlin.android` 플러그인을 쓰지 않는다. KMP 모듈은 `com.android.kotlin.multiplatform.library` 플러그인과 `kotlin { android { ... } }` 블록을 쓴다
+- 시각 타입은 `kotlin.time.Instant`, 날짜는 `kotlinx.datetime.LocalDate`
 
 ## 현재 상태 참고
 로컬 Room DB와 기존 Repository 계층이 제거 진행 중이며, 위 Domain/Data 분리 규칙에 맞춰 재구축이 필요한 과도기 상태다.

@@ -1,6 +1,6 @@
 package com.travellog.core.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
 // api-spec.md v2의 도메인 모델. 순수 Kotlin (Android·iOS 공용).

@@ -1,22 +1,22 @@
 [versions]
-agp = "8.9.1"
-kotlin = "2.0.21"
-compose-bom = "2024.12.01"
-koin = "4.0.2"
-navigation-compose = "2.8.5"
-kotlinx-coroutines = "1.9.0"
-datastore = "1.1.1"
-ktor = "3.0.3"
-kotlinx-datetime = "0.6.1"
-kotlin-serialization-json = "1.7.3"
+agp = "9.5.3"
+kotlin = "2.5.0"
+compose-bom = "2026.12.00"
+koin = "4.2.2"
+navigation-compose = "2.10.2"
+kotlinx-coroutines = "1.11.0"
+datastore = "1.3.0"
+ktor = "3.6.2"
+kotlinx-datetime = "0.8.0"
+kotlin-serialization-json = "1.13.0"
 coil = "2.7.0"
-lifecycle = "2.8.7"
-activity-compose = "1.9.3"
-appcompat = "1.7.0"
-core-ktx = "1.15.0"
+lifecycle = "2.11.1"
+activity-compose = "1.13.0"
+appcompat = "1.8.0"
+core-ktx = "1.19.1"
 webkit = "1.12.1"
 naver-map = "3.20.0"
-mapbox = "11.9.0"
+mapbox = "11.37.0"
 google-maps-compose = "4.4.1"
 firebase-bom = "33.7.0"
 health-connect = "1.1.0-alpha10"
@@ -80,8 +80,7 @@ lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-ru
 
 # Maps
 naver-map-compose = { group = "com.naver.maps", name = "map-sdk", version.ref = "naver-map" }
-mapbox-maps = { group = "com.mapbox.maps", name = "android", version.ref = "mapbox" }
-mapbox-maps-compose = { group = "com.mapbox.extension", name = "maps-compose", version.ref = "mapbox" }
+mapbox-maps = { group = "com.mapbox.maps", name = "android-ndk27", version.ref = "mapbox" }  # 16KB 페이지 대응 빌드
 maps-compose = { group = "com.google.maps.android", name = "maps-compose", version.ref = "google-maps-compose" }
 
 # Firebase
@@ -101,7 +100,7 @@ espresso-core = { group = "androidx.test.espresso", name = "espresso-core", vers
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
