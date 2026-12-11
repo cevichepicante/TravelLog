@@ -5,15 +5,21 @@
 지도(지구본/핀), 기록(여행 앨범), 일정, 프로필(뱃지·마그넷) 4개 탭 + 기록 추가 플로우로 구성된다.
 
 ## 기술 스택
+화면별 사용처와 구현 현황은 `README.md` 참고.
 - 언어: Kotlin / UI: Jetpack Compose + Material3
 - DI: Hilt / 네비게이션: Navigation Compose
-- 네트워크: Retrofit + OkHttp + Kotlin Serialization
+- 네트워크: Retrofit + OkHttp + Kotlin Serialization (자체 API, Kakao Local API)
 - 로컬 저장: DataStore (Preferences) / 이미지: Coil
-- 지도: Mapbox Maps SDK v11(지구본), 네이버맵(국내)·구글맵(해외) 핀 지도
-- 백엔드: Firebase (Auth/Firestore/Storage) 또는 Supabase (미정)
+- 지구본: Mapbox Maps SDK v11 네이티브 (`GlobeMapScreen`). 예전 Cesium WebView 버전은 삭제됨
+- 백엔드: Hono + Cloudflare Workers (`travellog-api/`, 골격만 있음)
+- 네이버맵·구글맵·Firebase·Health Connect는 의존성만 선언되어 있고 사용하지 않음
 - 최소 SDK 26 / 타겟 SDK 35
 
 ## 아키텍처
+목표 구조 (2026-12 결정): **Kotlin Multiplatform + Compose Multiplatform**으로 Android·iOS의 로직과 대부분의 UI를 공유한다.
+지구본만 플랫폼별 네이티브로 그린다 (Android: Mapbox Android SDK, iOS: Mapbox iOS SDK를 SwiftUI로 구현해 Compose에 삽입). 웹은 KMP 대상이 아니며 Next.js + Mapbox GL JS로 따로 만든다.
+현재 코드는 Android 전용(Hilt, Retrofit)이며 KMP 전환은 `ROADMAP.md` 1단계에서 진행한다.
+
 Multi-module Clean Architecture (Presentation–Domain–Data 레이어 분리).
 Presentation 레이어는 MVVM(View + ViewModel/StateFlow) 패턴을 따른다.
 의존성 방향: `feature(Presentation) → core:model(Domain) ← core:data(Data)`.
