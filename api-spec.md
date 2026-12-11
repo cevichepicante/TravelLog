@@ -1,19 +1,21 @@
-# TravelLog API 명세서
+# TravelLog API 명세서 (v2)
+
+> 2026-12-11 개정. 서비스 흐름 재정의에 맞춰 Trips·Schedules·Photos·Places·Map·Badges를 다시 설계했다.
+> 이 문서를 기준으로 OpenAPI 스펙을 만든다.
 
 ## 목차
-
 1. [개요](#1-개요)
 2. [공통 규격](#2-공통-규격)
 3. [Auth](#3-auth)
 4. [Users](#4-users)
-5. [Trips](#5-trips)
-6. [Photos](#6-photos)
-7. [Places](#7-places)
-8. [Memos](#8-memos)
-9. [Map](#9-map)
-10. [Badges](#10-badges)
-11. [Schedules](#11-schedules)
-12. [Friends](#12-friends)
+5. [Trips — 다녀온 여행 기록](#5-trips)
+6. [Uploads·Photos — 사진·영상](#6-uploadsphotos)
+7. [Places — 방문 장소](#7-places)
+8. [Map — 지구본](#8-map)
+9. [Badges — 기념 뱃지](#9-badges)
+10. [Schedules — 예정 여행 일정](#10-schedules)
+11. [Friends — 나중 단계](#11-friends)
+12. [변경 이력 (v1 → v2)](#12-변경-이력-v1--v2)
 
 ---
 
@@ -22,1129 +24,460 @@
 | 항목 | 값 |
 |---|---|
 | Base URL | `https://api.travellog.app/v1` |
+| 서버 | Hono + Cloudflare Workers, DB: D1, 파일: R2 |
 | 프로토콜 | HTTPS |
-| 인증 방식 | Bearer Token (JWT) |
-| 날짜 형식 | ISO 8601 (`2024-08-01T09:00:00Z`) |
-| 좌표 형식 | WGS84 (lat/lng, double) |
+| 인증 | Bearer Token (서버 발급 JWT) |
+| 날짜 | 날짜만: `YYYY-MM-DD`, 시각: ISO 8601 UTC (`2024-03-10T09:00:00Z`) |
+| 좌표 | WGS84 (`latitude`, `longitude`, double) |
+| 국가 코드 | ISO 3166-1 alpha-3 (`JPN`, `KOR`). 앱의 `countries.geojson`과 같은 키 |
+| ID | 접두사가 붙은 문자열 (`trip_01J...`, `photo_01J...`) |
+
+### 서비스 흐름과 API
+
+```
+[등록] 버튼
+ ├─ "다녀온 여행 기록" ─▶ POST /trips → (사진) POST /uploads/presigned-urls → R2 업로드 → POST /trips/{id}/photos
+ │                                    → (장소) GET /places/search → POST /trips/{id}/places
+ │                                    → (뱃지) PUT /trips/{id}/badges
+ └─ "예정 일정"        ─▶ POST /schedules ─(다녀온 뒤)─▶ POST /schedules/{id}/trip (일정 내용으로 여행 기록 생성)
+
+[지구본]  GET /map/countries            → 기록이 있는 나라 마킹
+          GET /map/countries/{code}     → 나라 탭: 뱃지 + 여행 목록
+[여행 상세] GET /trips/{id}               → 국가, 도시, 날짜, 사진, 장소 (+ 각 메모)
+```
 
 ---
 
 ## 2. 공통 규격
 
 ### 요청 헤더
-
 ```
 Authorization: Bearer {accessToken}
 Content-Type: application/json
-Accept-Language: ko   # 오류 메시지 언어
+Accept-Language: ko        # 오류 메시지 언어
 ```
 
 ### 응답 형식
+```jsonc
+// 단건
+{ "data": { ... } }
 
-**성공**
-```json
-{
-  "data": { ... }
-}
+// 목록 (커서 페이지네이션)
+{ "data": { "items": [ ... ], "nextCursor": "string | null", "hasMore": true } }
+
+// 오류
+{ "error": { "code": "TRIP_NOT_FOUND", "message": "여행을 찾을 수 없습니다." } }
 ```
 
-**목록 (페이지네이션)**
-```json
-{
-  "data": {
-    "items": [ ... ],
-    "nextCursor": "cursor_string",   // null이면 마지막 페이지
-    "hasMore": true
-  }
-}
-```
-
-**오류**
-```json
-{
-  "error": {
-    "code": "TRIP_NOT_FOUND",
-    "message": "여행을 찾을 수 없습니다."
-  }
-}
-```
-
-### HTTP 상태 코드
-
-| 코드 | 의미 |
-|---|---|
-| 200 | 성공 |
-| 201 | 생성 성공 |
-| 204 | 성공 (응답 바디 없음) |
-| 400 | 잘못된 요청 |
-| 401 | 인증 필요 |
-| 403 | 권한 없음 |
-| 404 | 리소스 없음 |
-| 409 | 충돌 (중복 등) |
-| 500 | 서버 오류 |
-
-### 페이지네이션 쿼리 파라미터
-
+### 페이지네이션 쿼리
 | 파라미터 | 타입 | 설명 |
 |---|---|---|
-| `cursor` | string | 이전 응답의 nextCursor 값 |
-| `limit` | int | 한 번에 가져올 수 (기본값: 20, 최대: 100) |
+| `cursor` | string | 이전 응답의 `nextCursor` |
+| `limit` | int | 기본 20, 최대 100 |
+
+### HTTP 상태 코드
+| 코드 | 의미 |
+|---|---|
+| 200 / 201 / 204 | 성공 / 생성 / 바디 없음 |
+| 400 | 잘못된 요청 (검증 실패) |
+| 401 | 인증 필요 |
+| 403 | 권한 없음 (다른 사용자의 리소스) |
+| 404 | 리소스 없음 |
+| 409 | 충돌 (중복 핸들, 이미 변환된 일정 등) |
+| 413 | 업로드 용량 초과 |
+| 500 | 서버 오류 |
+
+### 주요 오류 코드
+| 코드 | 상황 |
+|---|---|
+| `VALIDATION_FAILED` | 요청 필드 검증 실패 |
+| `INVALID_COUNTRY_CODE` | 알 수 없는 국가 코드 |
+| `INVALID_DATE_RANGE` | `endDate`가 `startDate`보다 이름 |
+| `UPLOAD_NOT_FOUND` | 등록하려는 `uploadKey`가 R2에 없음 |
+| `SCHEDULE_ALREADY_CONVERTED` | 이미 여행 기록으로 저장된 일정 |
+| `BADGE_NOT_OWNED` | 보유하지 않은 뱃지를 여행에 등록 |
 
 ---
 
 ## 3. Auth
 
-### 3-1. 회원가입
+소셜 로그인으로 받은 `idToken`을 서버가 검증하고, 서버가 직접 JWT(access/refresh)를 발급한다.
+제공자: `GOOGLE` (1차), `KAKAO` (이후), `APPLE` (Apple Developer 유료 계정 필요 → 4단계).
 
-`POST /auth/sign-up`
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| POST | `/auth/sign-up` | 회원가입 |
+| POST | `/auth/sign-in` | 로그인 |
+| POST | `/auth/token/refresh` | 토큰 갱신 |
+| POST | `/auth/sign-out` | 로그아웃 (refresh 토큰 폐기) → `204` |
 
-**Request**
-```json
-{
-  "provider": "APPLE",          // APPLE | GOOGLE
-  "idToken": "oauth_id_token",
-  "name": "정소윤",
-  "handle": "soyoon"            // 앱 내 고유 핸들, @handle
-}
+**POST `/auth/sign-up`**
+```jsonc
+// Request
+{ "provider": "GOOGLE", "idToken": "oauth_id_token", "nickname": "소윤", "handle": "soyoon" }
+// Response 201
+{ "data": { "accessToken": "...", "refreshToken": "...", "user": { /* User */ } } }
 ```
 
-**Response** `201`
-```json
-{
-  "data": {
-    "accessToken": "jwt_access_token",
-    "refreshToken": "jwt_refresh_token",
-    "user": { /* User 객체 */ }
-  }
-}
+**POST `/auth/sign-in`**
+```jsonc
+// Request
+{ "provider": "GOOGLE", "idToken": "oauth_id_token" }
+// Response 200 — sign-up과 같음. 가입되지 않은 사용자면 404 USER_NOT_FOUND
 ```
 
----
-
-### 3-2. 로그인
-
-`POST /auth/sign-in`
-
-**Request**
-```json
-{
-  "provider": "APPLE",
-  "idToken": "oauth_id_token"
-}
+**POST `/auth/token/refresh`**
+```jsonc
+// Request
+{ "refreshToken": "..." }
+// Response 200
+{ "data": { "accessToken": "...", "refreshToken": "..." } }
 ```
-
-**Response** `200`
-```json
-{
-  "data": {
-    "accessToken": "jwt_access_token",
-    "refreshToken": "jwt_refresh_token",
-    "user": { /* User 객체 */ }
-  }
-}
-```
-
----
-
-### 3-3. 토큰 갱신
-
-`POST /auth/token/refresh`
-
-**Request**
-```json
-{
-  "refreshToken": "jwt_refresh_token"
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": {
-    "accessToken": "jwt_access_token",
-    "refreshToken": "jwt_refresh_token"
-  }
-}
-```
-
----
-
-### 3-4. 로그아웃
-
-`POST /auth/sign-out`
-
-**Request** _(없음)_
-
-**Response** `204`
 
 ---
 
 ## 4. Users
 
 ### User 객체
-
-```json
+```jsonc
 {
   "id": "user_01J...",
-  "name": "정소윤",
-  "handle": "soyoon",
+  "nickname": "소윤",
+  "handle": "soyoon",                    // 고유 ID. 친구 찾기에 사용 (친구 단계)
   "avatarEmoji": "🌸",
-  "title": "여행자",
-  "visibility": "PRIVATE",       // PRIVATE | FRIENDS
-  "storageUsedBytes": 1073741824,
-  "storageTotalBytes": 5368709120,
-  "isPro": false
-}
-```
-
----
-
-### 4-1. 내 프로필 조회
-
-`GET /users/me`
-
-**Response** `200`
-```json
-{
-  "data": { /* User 객체 */ }
-}
-```
-
----
-
-### 4-2. 내 프로필 수정
-
-`PATCH /users/me`
-
-**Request** _(변경할 필드만 포함)_
-```json
-{
-  "name": "소윤",
-  "avatarEmoji": "🌿",
-  "title": "모험가",
-  "visibility": "FRIENDS"
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": { /* 수정된 User 객체 */ }
-}
-```
-
----
-
-### 4-3. 내 통계 조회
-
-`GET /users/me/stats`
-
-**Response** `200`
-```json
-{
-  "data": {
-    "countryCnt": 5,
-    "stateCnt": 12,
+  "stats": {
+    "visitedCountryCnt": 5,              // 여행 기록이 있는 나라 수
+    "tripCnt": 10,                       // 여행 기록 수
+    "ownedBadgeCnt": 12,                 // 보유 뱃지 수 (목록은 GET /badges?owned=true)
+    "scheduleCnt": 2,
     "photoCnt": 348,
-    "placeCnt": 87,
-    "tripCnt": 10,
-    "totalSteps": 1540200
-  }
+    "placeCnt": 87
+  },
+  "storageUsedBytes": 1073741824,
+  "storageTotalBytes": 5368709120        // 사용자별 업로드 한도. 넘으면 업로드 URL 발급 시 413
 }
 ```
 
----
-
-### 4-4. 친구 프로필 조회
-
-`GET /users/{userId}`
-
-**Response** `200`
-```json
-{
-  "data": {
-    "id": "user_01J...",
-    "name": "김여행",
-    "handle": "travel_kim",
-    "avatarEmoji": "✈️",
-    "title": "탐험가",
-    "tripCnt": 7,
-    "countryCnt": 4
-  }
-}
-```
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/users/me` | 내 프로필 (통계 포함) |
+| PATCH | `/users/me` | 프로필 수정 (`nickname`, `avatarEmoji` 중 변경할 필드만) |
 
 ---
 
 ## 5. Trips
 
-### Trip 객체
+다녀온 여행 기록. **여행 하나에 국가는 하나**, 도시는 여러 개(문자열 목록).
+> 도시 목록의 데이터 출처는 미정 (Mapbox 데이터 활용 검토 중).
 
-```json
+### Trip 객체 (상세)
+```jsonc
 {
   "id": "trip_01J...",
-  "title": "2024 오사카",
-  "flag": "🇯🇵",
-  "country": "일본",
+  "title": "2024.03 일본",              // 필수. 사용자가 입력하지 않으면 앱이 날짜 + 국가로 채워서 보냄
+  "countryCode": "JPN",
   "cities": ["오사카", "교토"],
   "startDate": "2024-03-10",
   "endDate": "2024-03-15",
-  "photoCnt": 42,
-  "placeCnt": 10,
-  "badgeCnt": 3,
-  "accentColor": "#FF6B6B",
-  "coverTiles": [
-    { "uri": "https://cdn.travellog.app/photos/..." },
-    { "uri": "https://cdn.travellog.app/photos/..." }
-  ],
+  "coverPhoto": { "id": "photo_01J...", "thumbnailUrl": "https://..." },  // 첫 번째 사진, 없으면 null
+  "badges": [ /* Badge 객체 */ ],
+  "photos": [ /* Photo 객체, order 순 */ ],
+  "places": [ /* Place 객체, order 순 */ ],
+  "fromScheduleId": "sch_01J...",       // 일정에서 만든 여행이면 일정 ID, 아니면 null
   "createdAt": "2024-03-20T10:00:00Z",
   "updatedAt": "2024-03-20T10:00:00Z"
 }
 ```
 
----
+### TripSummary 객체 (목록용)
+`photos`, `places` 대신 개수만 담는다.
+```jsonc
+{
+  "id": "trip_01J...", "title": "2024.03 일본", "countryCode": "JPN", "cities": ["오사카", "교토"],
+  "startDate": "2024-03-10", "endDate": "2024-03-15",
+  "coverPhoto": { "id": "photo_01J...", "thumbnailUrl": "https://..." },
+  "badges": [ /* Badge 객체 */ ],
+  "photoCnt": 42, "placeCnt": 10
+}
+```
 
-### 5-1. 여행 목록 조회
-
-`GET /trips`
-
-**Query Parameters**
-
-| 파라미터 | 타입 | 설명 |
+| 메서드 | 경로 | 설명 |
 |---|---|---|
-| `q` | string | 여행 이름 또는 지역명 검색 |
-| `cursor` | string | 페이지네이션 커서 |
-| `limit` | int | 기본값 20 |
+| GET | `/trips` | 여행 목록 (`TripSummary`, 최신 시작일 순) |
+| POST | `/trips` | 여행 생성 |
+| GET | `/trips/{tripId}` | 여행 상세 (`Trip`: 사진·장소·뱃지 포함) |
+| PATCH | `/trips/{tripId}` | 여행 수정 |
+| DELETE | `/trips/{tripId}` | 여행 삭제 (사진 파일, 장소 함께 삭제) → `204` |
 
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [ /* Trip 객체 배열 */ ],
-    "nextCursor": "cursor_string",
-    "hasMore": false
-  }
-}
+**GET `/trips`** 쿼리: `q`(제목·도시 검색), `countryCode`, `cursor`, `limit`
+
+**POST `/trips`**
+```jsonc
+// Request — title 필수. 사용자 미입력 시 앱이 날짜 + 국가 조합으로 채움 (형식은 추후 정의)
+{ "title": "2024 오사카", "countryCode": "JPN", "cities": ["오사카", "교토"], "startDate": "2024-03-10", "endDate": "2024-03-15" }
+// Response 201
+{ "data": { /* Trip (photos, places, badges는 빈 배열) */ } }
 ```
+
+**PATCH `/trips/{tripId}`** — `title`, `countryCode`, `cities`, `startDate`, `endDate` 중 변경할 필드만. 응답은 `Trip`.
+
+> 날짜 검증은 `startDate ≤ endDate`만 한다. 기록/일정 구분은 사용자가 등록 화면에서 직접 고르므로 미래 날짜인지는 검사하지 않는다.
 
 ---
 
-### 5-2. 여행 생성
+## 6. Uploads·Photos
 
-`POST /trips`
+사진과 영상은 **R2에 직접 업로드**한 뒤 여행에 등록한다. 서버를 거치지 않으므로 큰 영상도 Workers 요청 크기 제한에 걸리지 않는다.
 
-**Request**
-```json
-{
-  "title": "2024 오사카",
-  "startDate": "2024-03-10",
-  "endDate": "2024-03-15"
-}
 ```
-
-**Response** `201`
-```json
-{
-  "data": { /* Trip 객체 */ }
-}
+1. POST /uploads/presigned-urls   → 파일마다 uploadKey + uploadUrl 발급
+2. PUT  {uploadUrl}               → 앱이 R2에 파일 직접 업로드 (영상은 썸네일 이미지도 따로 업로드)
+3. POST /trips/{tripId}/photos    → uploadKey와 메타데이터(EXIF)를 한 번에 등록
 ```
-
----
-
-### 5-3. 여행 상세 조회
-
-`GET /trips/{tripId}`
-
-**Response** `200`
-```json
-{
-  "data": { /* Trip 객체 */ }
-}
-```
-
----
-
-### 5-4. 여행 수정
-
-`PATCH /trips/{tripId}`
-
-**Request** _(변경할 필드만 포함)_
-```json
-{
-  "title": "2024 오사카·교토",
-  "endDate": "2024-03-16"
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": { /* 수정된 Trip 객체 */ }
-}
-```
-
----
-
-### 5-5. 여행 삭제
-
-`DELETE /trips/{tripId}`
-
-**Response** `204`
-
----
-
-### 5-6. 여행 타임라인 조회
-
-`GET /trips/{tripId}/timeline`
-
-사진·장소·메모를 시간 순으로 합쳐서 반환합니다.
-
-**Query Parameters**
-
-| 파라미터 | 타입 | 설명 |
-|---|---|---|
-| `cursor` | string | 페이지네이션 커서 |
-| `limit` | int | 기본값 30 |
-
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [
-      {
-        "type": "PHOTO",
-        "timestamp": "2024-03-10T09:00:00Z",
-        "photo": { /* Photo 객체 */ }
-      },
-      {
-        "type": "PLACE",
-        "timestamp": "2024-03-10T11:30:00Z",
-        "place": { /* Place 객체 */ }
-      },
-      {
-        "type": "MEMO",
-        "timestamp": "2024-03-10T14:00:00Z",
-        "memo": { /* Memo 객체 */ }
-      }
-    ],
-    "nextCursor": "cursor_string",
-    "hasMore": true
-  }
-}
-```
-
----
-
-## 6. Photos
 
 ### Photo 객체
-
-```json
+```jsonc
 {
   "id": "photo_01J...",
   "tripId": "trip_01J...",
-  "mediaType": "PHOTO",           // PHOTO | VIDEO
-  "url": "https://cdn.travellog.app/photos/...",
-  "thumbnailUrl": "https://cdn.travellog.app/thumbnails/...",
-  "lat": 34.6937,
-  "lng": 135.5023,
-  "city": "오사카",
-  "country": "일본",
-  "placeName": "도톤보리",
-  "memo": "진짜 맛있었다",           // 사진 부연 설명
-  "emoji": "🍜",
-  "accentColor": "#F4A261",
-  "takenAt": "2024-03-10T09:00:00Z",
+  "order": 0,
+  "mediaType": "PHOTO",                 // PHOTO | VIDEO
+  "url": "https://cdn.travellog.app/...",
+  "thumbnailUrl": "https://cdn.travellog.app/...",
+  "width": 4032, "height": 3024,
+  "durationSec": null,                  // VIDEO만
+  "takenAt": "2024-03-10T09:00:00Z",    // EXIF 촬영 시각, 없으면 null
+  "latitude": 34.6937, "longitude": 135.5023,  // EXIF 위치, 없으면 null
+  "memo": "도톤보리 야경",               // 항목당 1개, 없으면 null
   "createdAt": "2024-03-20T10:00:00Z"
 }
 ```
 
----
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| POST | `/uploads/presigned-urls` | 업로드 URL 발급 (최대 50개) |
+| POST | `/trips/{tripId}/photos` | 사진·영상 일괄 등록 (최대 50개) |
+| PATCH | `/photos/{photoId}` | 메모, 촬영 시각, 위치, 순서 수정 |
+| DELETE | `/photos/{photoId}` | 삭제 (R2 파일 포함) → `204` |
 
-### 6-1. Presigned URL 발급
+**POST `/uploads/presigned-urls`**
+```jsonc
+// Request
+{ "files": [ { "fileName": "IMG_0001.HEIC", "contentType": "image/heic", "sizeBytes": 2483021 } ] }
+// Response 200 — files와 같은 순서
+{ "data": { "items": [ { "uploadKey": "u/user_01J/2f9c...", "uploadUrl": "https://<r2-presigned>", "expiresAt": "2024-03-20T10:15:00Z" } ] } }
+```
+- 허용 형식: `image/jpeg`, `image/png`, `image/heic`, `image/webp`, `video/mp4`, `video/quicktime`
+- 사용자 저장 한도(`storageTotalBytes`)를 넘으면 `413`
 
-`POST /photos/presigned-url`
-
-**Request**
-```json
+**POST `/trips/{tripId}/photos`**
+```jsonc
+// Request
 {
-  "fileName": "IMG_0042.jpg",
-  "contentType": "image/jpeg",
-  "count": 3                      // 한 번에 여러 장 업로드 시
+  "items": [
+    {
+      "uploadKey": "u/user_01J/2f9c...",
+      "thumbnailUploadKey": null,       // VIDEO는 필수 (앱이 만든 썸네일 이미지)
+      "mediaType": "PHOTO",
+      "width": 4032, "height": 3024, "durationSec": null,
+      "takenAt": "2024-03-10T09:00:00Z",              // 앱이 EXIF에서 읽은 값, 없으면 null
+      "latitude": 34.6937, "longitude": 135.5023,     // 없으면 null → 서버가 원본 EXIF로 보완 시도
+      "memo": null
+    }
+  ]
 }
+// Response 201
+{ "data": { "items": [ /* Photo */ ] } }
 ```
 
-**Response** `200`
-```json
-{
-  "data": {
-    "uploads": [
-      {
-        "photoKey": "uploads/user_01J.../uuid.jpg",
-        "presignedUrl": "https://s3.amazonaws.com/...",
-        "expiresAt": "2024-03-20T10:15:00Z"
-      }
-    ]
-  }
-}
-```
-
-> 클라이언트는 `presignedUrl`로 직접 PUT 요청하여 파일을 업로드한 뒤, `photoKey`를 포함해 **6-2**를 호출합니다.
-
----
-
-### 6-2. 사진 등록
-
-`POST /photos`
-
-**Request**
-```json
-{
-  "tripId": "trip_01J...",
-  "photoKey": "uploads/user_01J.../uuid.jpg",
-  "mediaType": "PHOTO",
-  "takenAt": "2024-03-10T09:00:00Z",
-  "lat": 34.6937,
-  "lng": 135.5023,
-  "placeName": "도톤보리",
-  "city": "오사카",
-  "country": "일본",
-  "memo": "진짜 맛있었다",
-  "emoji": "🍜"
-}
-```
-
-> `lat`/`lng`이 없으면 `placeName`/`city`를 직접 입력한 것으로 처리합니다.
-
-**Response** `201`
-```json
-{
-  "data": {
-    "photo": { /* Photo 객체 */ },
-    "awardedBadgeIds": ["badge_01J...", "badge_01K..."]  // 새로 획득한 뱃지 ID 목록 (없으면 빈 배열)
-  }
-}
-```
-
----
-
-### 6-3. 사진 수정
-
-`PATCH /photos/{photoId}`
-
-**Request** _(변경할 필드만 포함)_
-```json
-{
-  "tripId": "trip_01J...",
-  "placeName": "도톤보리 골목",
-  "memo": "다음에 또 오고 싶다",
-  "emoji": "🎉"
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": { /* 수정된 Photo 객체 */ }
-}
-```
-
----
-
-### 6-4. 사진 삭제
-
-`DELETE /photos/{photoId}`
-
-**Response** `204`
+**PATCH `/photos/{photoId}`** — `memo`, `takenAt`, `latitude`, `longitude`, `order` 중 변경할 필드만. `null`을 보내면 값을 지운다.
 
 ---
 
 ## 7. Places
 
-### Place 객체
+방문 장소. 구글맵·네이버맵 등 외부 장소 정보를 가져와 저장한다.
+**방문 시각(`visitedAt`)은 선택값**이다.
 
-```json
+### Place 객체
+```jsonc
 {
   "id": "place_01J...",
   "tripId": "trip_01J...",
-  "name": "도톤보리",
-  "category": "관광지",
-  "address": "일본 오사카부 오사카시 주오구 도톤보리",
-  "lat": 34.6687,
-  "lng": 135.5015,
-  "city": "오사카",
-  "country": "일본",
-  "rating": 4.5,
-  "reviewCount": 1200,
-  "emoji": "🏮",
-  "accentColor": "#E63946",
-  "visitedAt": "2024-03-10T11:30:00Z",
+  "order": 0,
+  "source": "GOOGLE",                   // GOOGLE | NAVER | MANUAL
+  "sourceId": "ChIJ...",                // 외부 장소 ID. MANUAL이면 null
+  "name": "오사카성",
+  "address": "1-1 Osakajo, Chuo Ward, Osaka",
+  "category": "관광명소",
+  "latitude": 34.6873, "longitude": 135.5262,
+  "visitedAt": "2024-03-11T10:00:00Z",  // 모르면 null
+  "memo": null,                          // 항목당 1개
   "createdAt": "2024-03-20T10:00:00Z"
 }
 ```
 
----
+### PlaceSearchResult 객체
+```json
+{ "source": "GOOGLE", "sourceId": "ChIJ...", "name": "오사카성", "address": "...", "category": "관광명소", "latitude": 34.6873, "longitude": 135.5262 }
+```
 
-### 7-1. 장소 검색
-
-`GET /places/search`
-
-외부 지도 API 결과를 서버가 중계합니다.
-
-**Query Parameters**
-
-| 파라미터 | 타입 | 설명 |
+| 메서드 | 경로 | 설명 |
 |---|---|---|
-| `q` | string | 검색어 (필수) |
-| `lat` | double | 기준 위도 (옵션, 근처 우선 정렬) |
-| `lng` | double | 기준 경도 (옵션) |
+| GET | `/places/search` | 외부 장소 검색 (서버가 대신 호출) |
+| POST | `/trips/{tripId}/places` | 장소 일괄 등록 |
+| PATCH | `/places/{placeId}` | 방문 시각, 메모, 순서 수정 |
+| DELETE | `/places/{placeId}` | 삭제 → `204` |
 
-**Response** `200`
-```json
+**GET `/places/search`** 쿼리: `q`(필수), `source`(`GOOGLE` \| `NAVER`, 생략 시 서버가 국가로 선택), `countryCode`, `latitude`, `longitude`(검색 중심)
+```jsonc
+// Response 200
+{ "data": { "items": [ /* PlaceSearchResult */ ] } }
+```
+> 서버가 대신 호출하는 이유: API 키를 앱에 넣지 않기 위해서이고, 웹 브라우저는 CORS 때문에 외부 장소 API를 직접 호출할 수 없기 때문이다.
+> 제공자는 아직 결정하지 않았다. Google Places는 결제 카드 등록이 필요하다.
+
+**POST `/trips/{tripId}/places`**
+```jsonc
+// Request — 검색 결과를 그대로 넣거나, 직접 입력(MANUAL)
+{ "items": [ { "source": "GOOGLE", "sourceId": "ChIJ...", "name": "오사카성", "address": "...", "category": "관광명소",
+               "latitude": 34.6873, "longitude": 135.5262, "visitedAt": null, "memo": null } ] }
+// Response 201
+{ "data": { "items": [ /* Place */ ] } }
+```
+
+---
+
+## 8. Map
+
+지구본은 **여행 기록이 있는 나라를 마킹**하고, 나라를 누르면 **뱃지와 여행 목록**을 보여준다.
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/map/countries` | 기록이 있는 나라 목록 (마킹용) |
+| GET | `/map/countries/{countryCode}` | 나라 상세: 뱃지 + 여행 목록 |
+
+**GET `/map/countries`** → `200`
+```jsonc
+{ "data": { "items": [ { "countryCode": "JPN", "tripCnt": 3, "lastVisitedAt": "2024-03-15" } ] } }
+```
+
+**GET `/map/countries/{countryCode}`** → `200`
+```jsonc
 {
   "data": {
-    "items": [
-      {
-        "name": "도톤보리",
-        "category": "관광지",
-        "address": "일본 오사카부 오사카시 주오구",
-        "lat": 34.6687,
-        "lng": 135.5015
-      }
-    ]
+    "countryCode": "JPN",
+    "badges": [ /* Badge — 이 나라 여행들에 등록된 뱃지 (중복 제거) */ ],
+    "trips": [ /* TripSummary — 최신 시작일 순 */ ]
   }
 }
 ```
 
 ---
 
-### 7-2. 장소 등록
+## 9. Badges
 
-`POST /places`
-
-**Request**
-```json
-{
-  "tripId": "trip_01J...",
-  "name": "도톤보리",
-  "category": "관광지",
-  "address": "일본 오사카부 오사카시 주오구",
-  "lat": 34.6687,
-  "lng": 135.5015,
-  "city": "오사카",
-  "country": "일본",
-  "visitedAt": "2024-03-10T11:30:00Z",
-  "emoji": "🏮"
-}
-```
-
-**Response** `201`
-```json
-{
-  "data": {
-    "place": { /* Place 객체 */ },
-    "awardedBadgeIds": ["badge_01J..."]
-  }
-}
-```
-
----
-
-### 7-3. 장소 수정
-
-`PATCH /places/{placeId}`
-
-**Request** _(변경할 필드만 포함)_
-```json
-{
-  "emoji": "🌟",
-  "visitedAt": "2024-03-10T12:00:00Z"
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": { /* 수정된 Place 객체 */ }
-}
-```
-
----
-
-### 7-4. 장소 삭제
-
-`DELETE /places/{placeId}`
-
-**Response** `204`
-
----
-
-## 8. Memos
-
-여행 컨텐츠로 남기는 메모입니다. 사진 설명(caption)은 Photo의 `memo` 필드로 처리합니다.
-
-### Memo 객체
-
-```json
-{
-  "id": "memo_01J...",
-  "tripId": "trip_01J...",
-  "text": "오늘 하루 정말 알차게 보냈다. 내일은 교토로 이동!",
-  "city": "오사카",
-  "accentColor": "#2A9D8F",
-  "createdAt": "2024-03-10T22:00:00Z"
-}
-```
-
----
-
-### 8-1. 메모 등록
-
-`POST /memos`
-
-**Request**
-```json
-{
-  "tripId": "trip_01J...",
-  "text": "오늘 하루 정말 알차게 보냈다.",
-  "city": "오사카",
-  "accentColor": "#2A9D8F"
-}
-```
-
-**Response** `201`
-```json
-{
-  "data": { /* Memo 객체 */ }
-}
-```
-
----
-
-### 8-2. 메모 수정
-
-`PATCH /memos/{memoId}`
-
-**Request**
-```json
-{
-  "text": "오늘 하루 정말 알차게 보냈다. 내일은 교토로 이동!",
-  "accentColor": "#264653"
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": { /* 수정된 Memo 객체 */ }
-}
-```
-
----
-
-### 8-3. 메모 삭제
-
-`DELETE /memos/{memoId}`
-
-**Response** `204`
-
----
-
-## 9. Map
-
-### 9-1. 내 핀 목록 조회
-
-`GET /map/pins`
-
-지도에 표시할 핀의 최소 정보만 반환합니다. 클러스터링은 클라이언트에서 처리합니다.
-
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [
-      {
-        "photoId": "photo_01J...",
-        "thumbnailUrl": "https://cdn.travellog.app/thumbnails/...",
-        "lat": 34.6937,
-        "lng": 135.5023,
-        "takenAt": "2024-03-10T09:00:00Z"
-      }
-    ]
-  }
-}
-```
-
----
-
-### 9-2. 친구 핀 목록 조회
-
-`GET /map/friends/pins`
-
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [
-      {
-        "userId": "user_01J...",
-        "name": "김여행",
-        "avatarEmoji": "✈️",
-        "photoId": "photo_01K...",
-        "thumbnailUrl": "https://cdn.travellog.app/thumbnails/...",
-        "lat": 35.6762,
-        "lng": 139.6503,
-        "takenAt": "2024-03-08T14:00:00Z"
-      }
-    ]
-  }
-}
-```
-
----
-
-## 10. Badges
+여행 가서 기념 마그넷을 사듯 **여행마다 뱃지를 등록**한다.
+- 같은 뱃지를 여러 여행에 등록할 수 있다.
+- 여행 하나에 뱃지를 여러 개 등록할 수 있다.
+- 지금은 무료 뱃지만 제공한다. 상점(유료 뱃지, 꾸미기)은 나중 단계.
 
 ### Badge 객체
-
-```json
+```jsonc
 {
   "id": "badge_01J...",
-  "type": "STATE",               // COUNTRY | STATE
-  "countryId": "JP",
-  "name": "오사카",
-  "emoji": "🏮",
-  "label": "오사카 방문",
-  "isRare": false,
-  "designId": "design_default",
-  "earnedAt": "2024-03-10T09:00:00Z"
+  "name": "후지산",
+  "imageUrl": "https://cdn.travellog.app/badges/fuji.png",
+  "countryCode": "JPN",       // 나라 전용 뱃지면 코드, 공용이면 null
+  "isFree": true,
+  "isOwned": true             // 내가 쓸 수 있는지 (무료 뱃지는 항상 true)
 }
 ```
 
----
-
-### 10-1. 내 뱃지 목록 조회
-
-`GET /users/me/badges`
-
-**Query Parameters**
-
-| 파라미터 | 타입 | 설명 |
+| 메서드 | 경로 | 설명 |
 |---|---|---|
-| `type` | string | `COUNTRY` 또는 `STATE` 필터 (옵션) |
+| GET | `/badges` | 뱃지 카탈로그 (쿼리: `countryCode`, `owned=true`) |
+| PUT | `/trips/{tripId}/badges` | 여행의 뱃지 목록 교체 |
 
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [ /* Badge 객체 배열 */ ]
-  }
-}
+**PUT `/trips/{tripId}/badges`**
+```jsonc
+// Request — 보내는 목록으로 통째로 바꿈. 빈 배열이면 모두 해제
+{ "badgeIds": ["badge_01J...", "badge_01K..."] }
+// Response 200
+{ "data": { "items": [ /* Badge */ ] } }
 ```
 
 ---
 
-### 10-2. 뱃지 단건 조회
+## 10. Schedules
 
-`GET /badges/{badgeId}`
-
-사진·장소 등록 후 `awardedBadgeIds`로 받은 ID를 조회합니다.
-
-**Response** `200`
-```json
-{
-  "data": { /* Badge 객체 */ }
-}
-```
-
----
-
-### 10-3. 뱃지 디자인 목록 조회
-
-`GET /badges/designs`
-
-구매 가능한 디자인 목록을 반환합니다.
-
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [
-      {
-        "id": "design_gold",
-        "name": "골드 에디션",
-        "previewEmoji": "🥇",
-        "priceKrw": 1900,
-        "isPurchased": false
-      }
-    ]
-  }
-}
-```
-
----
-
-### 10-4. 뱃지 디자인 변경
-
-`PATCH /badges/{badgeId}/design`
-
-**Request**
-```json
-{
-  "designId": "design_gold"
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": { /* 수정된 Badge 객체 */ }
-}
-```
-
----
-
-## 11. Schedules
+예정된 여행 일정. 여행 기록과 **별개 리소스**다. 날짜가 지나도 자동으로 바뀌지 않고, 사용자가 "기록으로 저장"을 눌러야 여행 기록이 만들어진다.
+여행 기록으로 옮길 수 있도록 **일정도 국가는 하나**로 한다.
 
 ### Schedule 객체
-
-```json
+```jsonc
 {
-  "id": "schedule_01J...",
-  "title": "여름 유럽 여행",
-  "destinations": [
-    { "country": "프랑스", "city": "파리", "flagEmoji": "🇫🇷" },
-    { "country": "이탈리아", "city": "로마", "flagEmoji": "🇮🇹" }
-  ],
-  "startDate": "2024-07-10",
-  "endDate": "2024-07-20",
-  "color": "#A8DADC",
-  "createdAt": "2024-06-01T10:00:00Z"
+  "id": "sch_01J...",
+  "title": "2025.02 일본",      // 필수. 사용자 미입력 시 앱이 날짜 + 국가로 채움
+  "countryCode": "JPN",
+  "cities": ["삿포로", "오타루"],
+  "startDate": "2025-02-01",
+  "endDate": "2025-02-05",
+  "memo": "눈축제 일정 확인",   // 선택
+  "tripId": null,               // 기록으로 저장했으면 생성된 여행 ID
+  "createdAt": "2024-12-01T10:00:00Z",
+  "updatedAt": "2024-12-01T10:00:00Z"
 }
 ```
 
----
-
-### 11-1. 일정 목록 조회
-
-`GET /schedules`
-
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [ /* Schedule 객체 배열 */ ]
-  }
-}
-```
-
----
-
-### 11-2. 일정 생성
-
-`POST /schedules`
-
-**Request**
-```json
-{
-  "title": "여름 유럽 여행",
-  "destinations": [
-    { "country": "프랑스", "city": "파리", "flagEmoji": "🇫🇷" }
-  ],
-  "startDate": "2024-07-10",
-  "endDate": "2024-07-20",
-  "color": "#A8DADC"
-}
-```
-
-**Response** `201`
-```json
-{
-  "data": { /* Schedule 객체 */ }
-}
-```
-
----
-
-### 11-3. 일정 상세 조회
-
-`GET /schedules/{scheduleId}`
-
-**Response** `200`
-```json
-{
-  "data": { /* Schedule 객체 */ }
-}
-```
-
----
-
-### 11-4. 일정 수정
-
-`PATCH /schedules/{scheduleId}`
-
-**Request** _(변경할 필드만 포함)_
-```json
-{
-  "title": "2024 파리·로마",
-  "endDate": "2024-07-22"
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": { /* 수정된 Schedule 객체 */ }
-}
-```
-
----
-
-### 11-5. 일정 삭제
-
-`DELETE /schedules/{scheduleId}`
-
-**Response** `204`
-
----
-
-### 11-6. 목적지 인기 장소 추천
-
-`GET /schedules/destinations/suggestions`
-
-**Query Parameters**
-
-| 파라미터 | 타입 | 설명 |
+| 메서드 | 경로 | 설명 |
 |---|---|---|
-| `city` | string | 도시명 (예: `도쿄`) (필수) |
+| GET | `/schedules` | 일정 목록 (시작일 순, 쿼리: `cursor`, `limit`) |
+| POST | `/schedules` | 일정 생성 (`title`·`countryCode`·`startDate`·`endDate` 필수, `cities`·`memo` 선택) |
+| GET | `/schedules/{scheduleId}` | 일정 상세 |
+| PATCH | `/schedules/{scheduleId}` | 일정 수정 |
+| DELETE | `/schedules/{scheduleId}` | 일정 삭제 → `204` (기록으로 만든 여행은 남음) |
+| POST | `/schedules/{scheduleId}/trip` | **기록으로 저장**: 일정의 제목·국가·도시·날짜로 여행을 만들고 `Trip` 반환 → 이어서 사진·장소 입력 |
 
-**Response** `200`
-```json
-{
-  "data": {
-    "city": "도쿄",
-    "places": [
-      {
-        "name": "신주쿠",
-        "category": "번화가",
-        "description": "도쿄 최대 번화가",
-        "emoji": "🏙️"
-      },
-      {
-        "name": "아사쿠사",
-        "category": "관광지",
-        "description": "센소지 절이 있는 전통 거리",
-        "emoji": "⛩️"
-      }
-    ],
-    "tips": [
-      "교통: 스이카 카드를 미리 구매하면 편리합니다.",
-      "운영시간: 대부분 관광지는 오전 9시~오후 5시 운영"
-    ]
-  }
-}
+**POST `/schedules/{scheduleId}/trip`**
+```jsonc
+// Request — 바꿀 값만 덮어씀 (실제 다녀온 날짜가 다를 때 등). 바디 생략 가능
+{ "startDate": "2025-02-02", "endDate": "2025-02-05" }
+// Response 201
+{ "data": { /* Trip (fromScheduleId = scheduleId) */ } }
+// 이미 저장된 일정이면 409 SCHEDULE_ALREADY_CONVERTED
 ```
 
 ---
 
-## 12. Friends
+## 11. Friends
 
-### 12-1. 친구 목록 조회
+> **나중 단계.** 친구를 맺고 서로의 여행 기록을 볼 수 있게 한다. 세부 설계는 해당 단계에서 확정한다.
 
-`GET /friends`
-
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [
-      {
-        "userId": "user_01J...",
-        "name": "김여행",
-        "handle": "travel_kim",
-        "avatarEmoji": "✈️"
-      }
-    ]
-  }
-}
-```
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| GET | `/friends` | 친구 목록 |
+| POST | `/friends/requests` | 친구 요청 (`handle`) |
+| GET | `/friends/requests` | 받은 요청 목록 |
+| PATCH | `/friends/requests/{requestId}` | 수락 / 거절 |
+| DELETE | `/friends/{userId}` | 친구 삭제 |
+| GET | `/users/{userId}/map/countries` | 친구의 지구본 (공개 범위 확인 후) |
 
 ---
 
-### 12-2. 친구 요청 전송
+## 12. 변경 이력 (v1 → v2)
 
-`POST /friends/requests`
-
-**Request**
-```json
-{
-  "targetUserId": "user_01J..."
-}
-```
-
-**Response** `201`
-```json
-{
-  "data": {
-    "requestId": "req_01J...",
-    "status": "PENDING"
-  }
-}
-```
-
----
-
-### 12-3. 받은 친구 요청 목록
-
-`GET /friends/requests`
-
-**Response** `200`
-```json
-{
-  "data": {
-    "items": [
-      {
-        "requestId": "req_01J...",
-        "fromUser": {
-          "userId": "user_01K...",
-          "name": "이모험",
-          "handle": "adventure_lee",
-          "avatarEmoji": "🧗"
-        },
-        "requestedAt": "2024-03-20T09:00:00Z"
-      }
-    ]
-  }
-}
-```
-
----
-
-### 12-4. 친구 요청 수락/거절
-
-`PATCH /friends/requests/{requestId}`
-
-**Request**
-```json
-{
-  "action": "ACCEPT"   // ACCEPT | REJECT
-}
-```
-
-**Response** `200`
-```json
-{
-  "data": {
-    "requestId": "req_01J...",
-    "status": "ACCEPTED"   // ACCEPTED | REJECTED
-  }
-}
-```
-
----
-
-### 12-5. 친구 삭제
-
-`DELETE /friends/{userId}`
-
-**Response** `204`
+| 영역 | v1 | v2 |
+|---|---|---|
+| 여행 국가·제목 | 국가명 + 깃발 이모지, 제목 필수 | `countryCode` (ISO alpha-3) 하나, 제목 필수 (미입력 시 앱이 날짜 + 국가로 채움) |
+| 여행 상세 | 개수만 | 사진·장소·뱃지 포함 |
+| 타임라인 | `GET /trips/{id}/timeline` | 삭제 (상세 응답에 포함, 시간순 정렬은 앱에서) |
+| 사진 등록 | 한 장씩 | 일괄 등록, 영상 썸네일, EXIF 메타데이터 |
+| presigned URL | `/photos/presigned-url` | `/uploads/presigned-urls` (여러 파일) |
+| 장소 | 자체 검색 + 등록 | 외부 제공자(`source`, `sourceId`) 기반, 방문 시각 선택값, 일괄 등록 |
+| 메모 | 독립 API (`/memos`) | **삭제** → 사진·장소의 `memo` 필드 (항목당 1개) |
+| 지도 | 내 핀, 친구 핀 (사진 단위) | 나라 마킹 + 나라별 뱃지·여행 목록. **사진 핀 없음** |
+| 뱃지 | 자동 획득, 디자인 구매·변경 | 여행마다 직접 등록 (무료 뱃지), 상점은 나중 |
+| 일정 | 목적지 여러 개, 인기 장소 추천 | 국가 하나, **기록으로 저장** API 추가, 추천은 보류 |
+| 사용자 | 이름, 칭호, 공개 범위, Pro, 걸음 수, 통계 API 별도 | 닉네임 + 통계(방문 국가·여행·보유 뱃지 수)를 User에 포함. 칭호·Pro·걸음 수 제거, 공개 범위는 친구 단계에서 |
+| 친구 | 1차 범위 | 나중 단계로 이동 |
