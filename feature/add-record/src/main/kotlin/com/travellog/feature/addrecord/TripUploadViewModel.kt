@@ -5,13 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.travellog.core.model.CountryOption
 import com.travellog.core.model.MediaType
-import com.travellog.core.model.Photo
-import com.travellog.core.model.Place
 import com.travellog.core.model.PlaceSearchResult
+import com.travellog.core.model.TripInput
 import com.travellog.core.model.repository.CountryRepository
 import com.travellog.core.model.repository.PlaceRepository
 import com.travellog.core.model.repository.TripRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,10 +18,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
-import javax.inject.Inject
+import kotlinx.datetime.toKotlinLocalDate
+import android.util.Log
 
-@HiltViewModel
-class TripUploadViewModel @Inject constructor(
+class TripUploadViewModel(
     private val tripRepository: TripRepository,
     private val countryRepository: CountryRepository,
     private val placeRepository: PlaceRepository,
@@ -56,7 +54,7 @@ class TripUploadViewModel @Inject constructor(
     }
 
     fun onCountrySelected(country: CountryOption) {
-        _uiState.update { it.copy(country = country.name) }
+        _uiState.update { it.copy(country = country) }
         _countryQuery.value = ""
         _countryResults.value = emptyList()
     }
@@ -74,26 +72,15 @@ class TripUploadViewModel @Inject constructor(
     }
 
     // 검색 결과를 선택하면 방문 장소 목록에 추가한다.
-    // tripId는 아직 생성되지 않았으므로 비워두고, 업로드 이후 PlaceRepository 등록 단계에서 채워진다.
     fun onPlaceSelected(result: PlaceSearchResult) {
         _uiState.update { state ->
-            val newPlace = Place(
-                id = UUID.randomUUID().toString(),
-                tripId = state.tripId.orEmpty(),
-                order = state.places.size,
-                name = result.name,
-                latitude = result.latitude,
-                longitude = result.longitude,
-                category = result.category,
-                address = result.address,
-            )
-            state.copy(places = state.places + newPlace)
+            state.copy(places = state.places + PlaceDraft(UUID.randomUUID().toString(), result))
         }
         _placeQuery.value = ""
         _placeResults.value = emptyList()
     }
 
-    fun onPlaceRemoved(place: Place) {
+    fun onPlaceRemoved(place: PlaceDraft) {
         _uiState.update { state ->
             state.copy(places = state.places.filterNot { it.id == place.id })
         }
@@ -113,38 +100,49 @@ class TripUploadViewModel @Inject constructor(
     }
 
     // 카메라 촬영 또는 갤러리에서 가져온 사진/영상을 목록 끝에 추가한다.
-    // tripId는 아직 생성되지 않았으므로 비워두고, 업로드 이후 PhotoRepository 등록 단계에서 채워진다.
     fun onMediaPicked(items: List<Pair<Uri, MediaType>>) {
         _uiState.update { state ->
-            val nextOrder = state.photos.size
-            val newPhotos = items.mapIndexed { index, (uri, mediaType) ->
-                Photo(
-                    id = UUID.randomUUID().toString(),
-                    tripId = state.tripId.orEmpty(),
-                    order = nextOrder + index,
-                    mediaType = mediaType,
-                    uri = uri.toString(),
-                )
-            }
-            state.copy(photos = state.photos + newPhotos)
+            val drafts = items.map { (uri, mediaType) -> MediaDraft(UUID.randomUUID().toString(), uri.toString(), mediaType) }
+            state.copy(photos = state.photos + drafts)
         }
     }
 
-    fun onMediaRemoved(photo: Photo) {
+    fun onMediaRemoved(photo: MediaDraft) {
         _uiState.update { state ->
             state.copy(photos = state.photos.filterNot { it.id == photo.id })
         }
     }
 
-    // 여행 기록 서버 업로드. photos/places 개별 등록은 트립 생성 후 PhotoRepository/PlaceRepository로 별도 처리 필요.
+    // 여행 기록 서버 업로드.
+    // TODO(2단계): 사진 업로드(presigned URL → R2 → addPhotos)와 장소 등록(addPlaces)을 이어서 처리
     fun uploadTrip() {
         val state = _uiState.value
-        val startDate = requireNotNull(state.startDate) { "startDate is required" }
-        val endDate = requireNotNull(state.endDate) { "endDate is required" }
+        if (!state.isUploadEnabled) return
+        val country = requireNotNull(state.country)
+        val startDate = requireNotNull(state.startDate)
+        val endDate = requireNotNull(state.endDate)
+        val input = TripInput(
+            title = state.title.ifBlank { defaultTitle(startDate, country.name) },
+            countryCode = country.code,
+            cities = emptyList(),
+            startDate = startDate.toKotlinLocalDate(),
+            endDate = endDate.toKotlinLocalDate(),
+        )
 
+        _uiState.update { it.copy(isUploading = true, errorMessage = null) }
         viewModelScope.launch {
-            val trip = tripRepository.createTrip(state.title, startDate, endDate)
-            _uiState.update { it.copy(tripId = trip.id) }
+            try {
+                val trip = tripRepository.createTrip(input)
+                _uiState.update { it.copy(tripId = trip.id, isUploading = false) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.w("TripUploadViewModel", "여행 업로드 실패", e)
+                _uiState.update { it.copy(isUploading = false, errorMessage = e.message ?: "업로드에 실패했습니다.") }
+            }
         }
     }
+
+    // 사용자가 제목을 입력하지 않았을 때의 기본 제목. 형식은 추후 정의 (ROADMAP 0단계).
+    private fun defaultTitle(startDate: LocalDate, countryName: String): String =
+        "%d.%02d %s".format(startDate.year, startDate.monthValue, countryName)
 }

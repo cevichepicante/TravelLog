@@ -11,14 +11,14 @@
 | 영역 | 기술 | 사용 위치 |
 |---|---|---|
 | 언어 / UI | Kotlin 2.0, Jetpack Compose (BOM 2024.12), Material3 | 전 화면 |
-| DI | Hilt 2.52 | ViewModel, Repository, 네트워크 모듈 |
+| DI | Koin 4.0 | ViewModel, Repository, 네트워크 모듈 |
 | 내비게이션 | Navigation Compose 2.8 | `AppNavHost`: 하단 탭 4개 + 기록 추가 |
 | 지구본 | Mapbox Maps SDK 11.9 (globe projection, 커스텀 스타일) | 지도 탭 |
 | 국가 데이터 | `assets/countries.geojson` (258개 피처, ISO3 코드) | 지도 탭 선택·검색, 기록 추가의 나라 선택 |
-| 네트워크 | Retrofit 2.11, OkHttp 4.12, kotlinx.serialization | `core:network`: 자체 API, 카카오 API |
+| 네트워크 | Ktor 3.0 (KMP), kotlinx.serialization | `core:network`: 자체 API, 카카오 API (임시) |
 | 장소 검색 | Kakao Local API | 기록 추가: 장소 검색 |
 | 미디어 | Activity Result API (포토 피커, 카메라), Coil 2.7 | 기록 추가: 사진·영상 선택과 썸네일 |
-| 로컬 저장 | DataStore Preferences | `TokenManager`: 인증 토큰 |
+| 로컬 저장 | DataStore Preferences (KMP) | `DataStoreTokenStore`: 인증 토큰 |
 | 백엔드 | Hono + Cloudflare Workers (`travellog-api/`) | 골격만 있음. 명세는 [`api-spec.md`](api-spec.md) |
 
 **선언만 되어 있고 쓰지 않는 것:** 네이버맵, Google Maps Compose, Firebase, Health Connect, androidx.webkit (Version Catalog에만 있거나 의존성만 있음).
@@ -86,7 +86,7 @@ app (NavHost, DI 조립)
  ├─ feature:map, add-record, records, schedule, profile   ← Presentation (MVVM)
  │        └─ core:model  (도메인 모델 + Repository 인터페이스)
  ├─ core:data     (Repository 구현, DTO ↔ 도메인 매핑, DataStore)
- │        └─ core:network (Retrofit API, 인증 인터셉터)
+ │        └─ core:network (Ktor API 클라이언트, 토큰 갱신)
  └─ core:ui       (테마, 공통 컴포넌트)
 ```
 

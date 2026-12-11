@@ -75,13 +75,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.hilt.navigation.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.travellog.core.model.CountryOption
 import com.travellog.core.model.MediaType
-import com.travellog.core.model.Photo
-import com.travellog.core.model.Place
 import com.travellog.core.model.PlaceSearchResult
 import java.io.File
 import java.time.LocalDate
@@ -90,7 +88,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 fun TripUploadScreen(
-    viewModel: TripUploadViewModel = hiltViewModel(),
+    viewModel: TripUploadViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val countryQuery by viewModel.countryQuery.collectAsStateWithLifecycle()
@@ -105,7 +103,7 @@ fun TripUploadScreen(
                 onTitleChange = viewModel::onTitleChange,
             )
             TripUploadCountrySelection(
-                country = uiState.country,
+                country = uiState.country?.name.orEmpty(),
                 query = countryQuery,
                 results = countryResults,
                 onQueryChange = viewModel::onCountryQueryChange,
@@ -133,6 +131,9 @@ fun TripUploadScreen(
                 onClick = { viewModel.uploadTrip() },
                 enabled = uiState.isUploadEnabled,
             )
+            uiState.errorMessage?.let { message ->
+                Text(text = message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
@@ -393,9 +394,9 @@ private val MediaThumbnailSize = 88.dp
 
 @Composable
 fun TripUploadMediaPicker(
-    media: List<Photo>,
+    media: List<MediaDraft>,
     onMediaPicked: (List<Pair<Uri, MediaType>>) -> Unit,
-    onMediaRemoved: (Photo) -> Unit,
+    onMediaRemoved: (MediaDraft) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -545,7 +546,7 @@ private fun AddMediaTile(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MediaThumbnailItem(
-    photo: Photo,
+    photo: MediaDraft,
     isDeleteOverlayVisible: Boolean,
     onLongPress: () -> Unit,
     onDismissOverlay: () -> Unit,
@@ -617,12 +618,12 @@ private fun createCameraCaptureUri(context: Context, mediaType: MediaType): Uri 
 
 @Composable
 fun TripUploadPlaceSelection(
-    places: List<Place>,
+    places: List<PlaceDraft>,
     query: String,
     results: List<PlaceSearchResult>,
     onQueryChange: (String) -> Unit,
     onPlaceSelected: (PlaceSearchResult) -> Unit,
-    onPlaceRemoved: (Place) -> Unit,
+    onPlaceRemoved: (PlaceDraft) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -691,7 +692,7 @@ private fun PlaceSearchResultRow(
 
 @Composable
 private fun SelectedPlaceRow(
-    place: Place,
+    place: PlaceDraft,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -713,8 +714,8 @@ private fun SelectedPlaceRow(
                 .weight(1f)
                 .padding(start = 8.dp),
         ) {
-            Text(text = place.name, style = MaterialTheme.typography.bodyMedium)
-            place.address?.let {
+            Text(text = place.place.name, style = MaterialTheme.typography.bodyMedium)
+            place.place.address?.let {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.labelSmall,

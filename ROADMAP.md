@@ -56,10 +56,14 @@
 - [x] ~~구조 결정: KMP + Compose Multiplatform, 지구본은 플랫폼별 네이티브 (Android: Mapbox Android SDK, iOS: Mapbox iOS SDK + SwiftUI를 Compose에 삽입)~~
 - [ ] Compose Multiplatform 프로젝트 골격 (Android 앱 + iOS 앱 셸 + `shared`)
 - [ ] **iOS 지구본 시험 구현**: SwiftUI Mapbox 지구본을 Compose 화면에 삽입하고, 나라 탭 이벤트를 `shared`로 전달하는지 확인 (구조 검증용, 가장 먼저)
-- [ ] `core:model`을 KMP 모듈로 전환 (순수 Kotlin이라 가장 쉬움)
-- [ ] `core:network`: Retrofit → Ktor Client
-- [ ] `core:data`: KMP 전환 (DataStore는 KMP 지원)
-- [ ] DI: Hilt → Koin (Hilt는 KMP 미지원)
+- [x] ~~`core:model`을 KMP 모듈로 전환하고 API v2 도메인으로 재작성 (kotlinx-datetime)~~
+- [x] ~~`core:network`: Retrofit → Ktor Client (Bearer 토큰 자동 갱신, 공통 오류 `ApiException`)~~
+- [x] ~~`core:data`: KMP 전환 (DataStore KMP, 플랫폼별 모듈은 `expect/actual`)~~
+- [x] ~~DI: Hilt → Koin (Hilt는 KMP 미지원)~~
+- [ ] 화면 모듈(`feature:*`, `core:ui`)을 Compose Multiplatform으로 전환 (지도 화면은 지구본 인터페이스 뒤로 분리)
+- [ ] 툴체인 업그레이드 (Kotlin 2.0.21 → 최신, AGP, Compose Multiplatform): 최신 Xcode에서 iOS를 빌드하려면 필요
+- [ ] iOS `CountryRepository` 구현 (앱 번들의 countries.geojson 읽기, 현재는 빈 결과)
+- [ ] 16KB 페이지 크기 대응 (Mapbox 등 네이티브 라이브러리 업그레이드): Android 15+ 기기 경고, Play 출시 요건
 - [ ] 플랫폼 기능은 `expect/actual`로 분리 (EXIF, 권한, 사진 선택, 영상 썸네일)
 - [ ] 지구본 인터페이스 정의: 공통 화면은 "방문 국가 표시, 나라 탭 이벤트, 카메라 이동"만 알고, 그리기는 플랫폼 구현이 담당
 - [ ] Swift 전용 SDK 래퍼 방침 (Mapbox iOS, 카카오 iOS 로그인): Swift로 감싸 Kotlin에서 호출

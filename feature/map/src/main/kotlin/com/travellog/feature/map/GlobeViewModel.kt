@@ -8,8 +8,6 @@ import com.mapbox.geojson.Point
 import com.travellog.core.model.VisitedCountry
 import com.travellog.core.model.repository.MapRepository
 import com.travellog.feature.map.model.Country
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,11 +19,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import javax.inject.Inject
 
-@HiltViewModel
-class GlobeViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
+class GlobeViewModel(
+    private val context: Context,
     private val mapRepository: MapRepository,
 ) : ViewModel() {
 
@@ -61,7 +57,10 @@ class GlobeViewModel @Inject constructor(
 
     private fun loadVisitedCountries() {
         viewModelScope.launch {
-            _visitedCountries.value = mapRepository.getVisitedCountries()
+            // 서버 미구현(501)·네트워크 오류여도 지구본은 계속 동작해야 한다
+            mapRepository.runCatching { getVisitedCountries() }
+                .onSuccess { _visitedCountries.value = it }
+                .onFailure { Log.w("GlobeViewModel", "방문 국가 로드 실패", it) }
         }
     }
 

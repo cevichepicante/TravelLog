@@ -7,9 +7,10 @@
 ## 기술 스택
 화면별 사용처와 구현 현황은 `README.md` 참고.
 - 언어: Kotlin / UI: Jetpack Compose + Material3
-- DI: Hilt / 네비게이션: Navigation Compose
-- 네트워크: Retrofit + OkHttp + Kotlin Serialization (자체 API, Kakao Local API)
-- 로컬 저장: DataStore (Preferences) / 이미지: Coil
+- DI: Koin / 네비게이션: Navigation Compose
+- 네트워크: Ktor Client + Kotlin Serialization (자체 API, 임시로 Kakao Local API)
+- 날짜·시각: kotlinx-datetime (도메인), 화면 모듈은 아직 java.time 사용
+- 로컬 저장: DataStore Preferences (KMP) / 이미지: Coil
 - 지구본: Mapbox Maps SDK v11 네이티브 (`GlobeMapScreen`). 예전 Cesium WebView 버전은 삭제됨
 - 백엔드: Hono + Cloudflare Workers (`travellog-api/`, 골격만 있음)
 - 네이버맵·구글맵·Firebase·Health Connect는 의존성만 선언되어 있고 사용하지 않음
@@ -18,7 +19,9 @@
 ## 아키텍처
 목표 구조 (2026-12 결정): **Kotlin Multiplatform + Compose Multiplatform**으로 Android·iOS의 로직과 대부분의 UI를 공유한다.
 지구본만 플랫폼별 네이티브로 그린다 (Android: Mapbox Android SDK, iOS: Mapbox iOS SDK를 SwiftUI로 구현해 Compose에 삽입). 웹은 KMP 대상이 아니며 Next.js + Mapbox GL JS로 따로 만든다.
-현재 코드는 Android 전용(Hilt, Retrofit)이며 KMP 전환은 `ROADMAP.md` 1단계에서 진행한다.
+`core:model`·`core:network`·`core:data`는 KMP 모듈(androidTarget, iosArm64, iosSimulatorArm64)이다. 소스는 `src/commonMain`, 플랫폼 코드는 `src/androidMain`·`src/iosMain`.
+화면 모듈(`feature:*`, `core:ui`)과 `app`은 아직 Android 전용 Jetpack Compose이며, Compose Multiplatform 전환은 `ROADMAP.md` 1단계에서 진행한다.
+DI 조립은 `app`의 `TravelLogApplication`에서 `startKoin`으로 한다 (networkModule, dataModule, 화면별 module).
 
 Multi-module Clean Architecture (Presentation–Domain–Data 레이어 분리).
 Presentation 레이어는 MVVM(View + ViewModel/StateFlow) 패턴을 따른다.

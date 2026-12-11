@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.hilt.navigation.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mapbox.bindgen.Value
 import com.mapbox.geojson.FeatureCollection
@@ -71,7 +71,7 @@ private const val MAPBOX_STYLE = "mapbox://styles/kate558299/cmt2gswt6000401sx7j
 @Composable
 fun GlobeMapScreen(
     modifier: Modifier = Modifier,
-    viewModel: GlobeViewModel = hiltViewModel(),
+    viewModel: GlobeViewModel = koinViewModel(),
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()

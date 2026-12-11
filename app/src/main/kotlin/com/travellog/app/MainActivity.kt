@@ -14,9 +14,7 @@ import com.travellog.app.navigation.AppNavHost
 import com.travellog.app.navigation.Route
 import com.travellog.core.ui.component.TravelLogBottomBar
 import com.travellog.core.ui.theme.TravelLogTheme
-import dagger.hilt.android.AndroidEntryPoint
 
-@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
