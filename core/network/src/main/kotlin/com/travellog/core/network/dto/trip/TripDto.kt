@@ -36,12 +36,3 @@ data class UpdateTripRequest(
     val startDate: String? = null,
     val endDate: String? = null,
 )
-
-@Serializable
-data class TimelineItemDto(
-    val type: String,
-    val timestamp: String,
-    val photo: com.travellog.core.network.dto.photo.PhotoDto? = null,
-    val place: com.travellog.core.network.dto.place.PlaceDto? = null,
-    val memo: com.travellog.core.network.dto.memo.MemoDto? = null,
-)

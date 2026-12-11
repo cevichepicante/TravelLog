@@ -2,7 +2,6 @@ package com.travellog.core.data.repository.impl
 
 import com.travellog.core.data.mapper.toDomain
 import com.travellog.core.model.Page
-import com.travellog.core.model.TimelineItem
 import com.travellog.core.model.Trip
 import com.travellog.core.model.repository.TripRepository
 import com.travellog.core.network.api.TripApi
@@ -31,10 +30,5 @@ class TripRepositoryImpl @Inject constructor(
 
     override suspend fun deleteTrip(tripId: String) {
         tripApi.deleteTrip(tripId)
-    }
-
-    override suspend fun getTimeline(tripId: String, cursor: String?, limit: Int?): Page<TimelineItem> {
-        val page = tripApi.getTimeline(tripId, cursor, limit).data
-        return Page(page.items.mapIndexed { index, item -> item.toDomain(order = index) }, page.nextCursor, page.hasMore)
     }
 }

@@ -3,7 +3,6 @@ package com.travellog.core.network.api
 import com.travellog.core.network.dto.common.ApiResponse
 import com.travellog.core.network.dto.common.PagedData
 import com.travellog.core.network.dto.trip.CreateTripRequest
-import com.travellog.core.network.dto.trip.TimelineItemDto
 import com.travellog.core.network.dto.trip.TripDto
 import com.travellog.core.network.dto.trip.UpdateTripRequest
 import retrofit2.http.Body
@@ -37,11 +36,4 @@ interface TripApi {
 
     @DELETE("trips/{tripId}")
     suspend fun deleteTrip(@Path("tripId") tripId: String)
-
-    @GET("trips/{tripId}/timeline")
-    suspend fun getTimeline(
-        @Path("tripId") tripId: String,
-        @Query("cursor") cursor: String? = null,
-        @Query("limit") limit: Int? = null,
-    ): ApiResponse<PagedData<TimelineItemDto>>
 }

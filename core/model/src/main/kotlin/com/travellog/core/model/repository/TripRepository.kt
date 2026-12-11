@@ -1,7 +1,6 @@
 package com.travellog.core.model.repository
 
 import com.travellog.core.model.Page
-import com.travellog.core.model.TimelineItem
 import com.travellog.core.model.Trip
 import java.time.LocalDate
 
@@ -16,5 +15,4 @@ interface TripRepository {
         endDate: LocalDate? = null,
     ): Trip
     suspend fun deleteTrip(tripId: String)
-    suspend fun getTimeline(tripId: String, cursor: String? = null, limit: Int? = null): Page<TimelineItem>
 }
