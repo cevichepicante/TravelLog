@@ -20,8 +20,9 @@
 목표 구조 (2026-12 결정): **Kotlin Multiplatform + Compose Multiplatform**으로 Android·iOS의 로직과 대부분의 UI를 공유한다.
 지구본만 플랫폼별 네이티브로 그린다 (Android: Mapbox Android SDK, iOS: Mapbox iOS SDK를 SwiftUI로 구현해 Compose에 삽입). 웹은 KMP 대상이 아니며 Next.js + Mapbox GL JS로 따로 만든다.
 `core:model`·`core:network`·`core:data`는 KMP 모듈(androidTarget, iosArm64, iosSimulatorArm64)이다. 소스는 `src/commonMain`, 플랫폼 코드는 `src/androidMain`·`src/iosMain`.
-화면 모듈(`feature:*`, `core:ui`)과 `app`은 아직 Android 전용 Jetpack Compose이며, Compose Multiplatform 전환은 `ROADMAP.md` 1단계에서 진행한다.
-DI 조립은 `app`의 `TravelLogApplication`에서 `startKoin`으로 한다 (networkModule, dataModule, 화면별 module).
+`core:ui`, `feature:map`, `feature:add-record`, `shared`는 Compose Multiplatform 모듈이다. 플랫폼별 UI는 `expect/actual`로 분리한다 (`GlobeMapView`, `rememberMediaPicker`).
+`shared`의 `App()`이 공용 앱 화면이고, `appModules(config)`가 Koin 모듈 목록이다. Android는 `TravelLogApplication`에서 `startKoin`, iOS는 `MainViewController()`에서 시작한다.
+`app`은 Android 진입점(Activity, Application, Manifest, assets)만 가진다. `countries.geojson`은 `app/src/main/assets`에 있다.
 
 Multi-module Clean Architecture (Presentation–Domain–Data 레이어 분리).
 Presentation 레이어는 MVVM(View + ViewModel/StateFlow) 패턴을 따른다.
@@ -33,7 +34,8 @@ Repository 인터페이스는 `core:model`(Domain)에 정의하고, 구현체는
 ## 모듈 구조
 | 모듈 | 역할 |
 |---|---|
-| `:app` | Application, MainActivity, NavHost |
+| `:app` | Android 진입점: Application, MainActivity, BuildConfig, assets |
+| `:shared` | 공용 앱 화면(App), 내비게이션, Koin 모듈 조립, iOS 진입점 |
 | `:feature:map` `:records` `:schedule` `:profile` `:add-record` | 화면별 Presentation |
 | `:core:model` | Domain — 공유 도메인 모델 + Repository 인터페이스 |
 | `:core:data` | Data — Repository 구현체, Remote/Local Data Source |

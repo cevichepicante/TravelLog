@@ -1,28 +1,36 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
 }
 
-android {
-    namespace = "com.travellog.feature.addrecord"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
-    defaultConfig { minSdk = 26 }
-    buildFeatures { compose = true }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+// 기록 추가 화면. 사진 선택·카메라(rememberMediaPicker)만 플랫폼별.
+kotlin {
+    android {
+        namespace = "com.travellog.feature.addrecord"
+        compileSdk = 37
+        minSdk = 26
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
-}
+    iosArm64()
+    iosSimulatorArm64()
 
-dependencies {
-    implementation(project(":core:ui"))
-    implementation(project(":core:model"))
-    implementation(libs.koin.androidx.compose)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.material3)
-    implementation(libs.lifecycle.viewmodel.compose)
-    implementation(libs.activity.compose)
-    implementation(libs.core.ktx)
-    implementation(libs.coil.compose)
+    compilerOptions { optIn.add("kotlin.uuid.ExperimentalUuidApi") }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":core:ui"))
+            implementation(project(":core:model"))
+            implementation(libs.jb.lifecycle.viewmodel.compose)
+            implementation(libs.jb.lifecycle.runtime.compose)
+            implementation(libs.koin.compose.viewmodel)
+        }
+        androidMain.dependencies {
+            implementation(libs.activity.compose)
+            implementation(libs.core.ktx)
+        }
+    }
 }

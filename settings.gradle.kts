@@ -26,6 +26,7 @@ dependencyResolutionManagement {
 rootProject.name = "TravelLog"
 
 include(":app")
+include(":shared")
 include(":feature:map")
 include(":feature:records")
 include(":feature:schedule")

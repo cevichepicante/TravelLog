@@ -36,23 +36,10 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:ui"))
-    implementation(project(":core:data"))
-    implementation(project(":feature:map"))
-    implementation(project(":feature:records"))
-    implementation(project(":feature:schedule"))
-    implementation(project(":feature:profile"))
-    implementation(project(":feature:add-record"))
+    implementation(project(":shared"))
 
-    implementation(project(":core:model"))
-    implementation(project(":core:network"))
     implementation(libs.koin.android)
-    implementation(libs.koin.androidx.compose)
-    implementation(libs.navigation.compose)
     implementation(libs.activity.compose)
     implementation(libs.appcompat)
     implementation(libs.core.ktx)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.material3)
 }

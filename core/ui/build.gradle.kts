@@ -1,27 +1,32 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
 }
 
-android {
-    namespace = "com.travellog.core.ui"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
-    defaultConfig { minSdk = 26 }
-    buildFeatures { compose = true }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+// 공통 Compose 컴포넌트·테마 (Compose Multiplatform, Android·iOS 공용)
+kotlin {
+    android {
+        namespace = "com.travellog.core.ui"
+        compileSdk = 37
+        minSdk = 26
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
-}
+    iosArm64()
+    iosSimulatorArm64()
 
-dependencies {
-    api(platform(libs.compose.bom))
-    api(libs.compose.ui)
-    api(libs.compose.ui.graphics)
-    api(libs.compose.material3)
-    api(libs.compose.material.icons.extended)
-    api(libs.compose.foundation)
-    debugImplementation(libs.compose.ui.tooling)
-    implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.coil.compose)
+    sourceSets {
+        commonMain.dependencies {
+            api(libs.cmp.runtime)
+            api(libs.cmp.foundation)
+            api(libs.cmp.ui)
+            api(libs.cmp.material3)
+            api(libs.cmp.material.icons.extended)
+            api(libs.cmp.ui.tooling.preview)
+            api(libs.coil3.compose)
+        }
+    }
 }

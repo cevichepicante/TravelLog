@@ -54,19 +54,23 @@
 - [x] ~~Room 제거~~
 - [x] ~~지구본을 Cesium WebView에서 Mapbox 네이티브로 교체하고 Cesium 자산 삭제~~
 - [x] ~~구조 결정: KMP + Compose Multiplatform, 지구본은 플랫폼별 네이티브 (Android: Mapbox Android SDK, iOS: Mapbox iOS SDK + SwiftUI를 Compose에 삽입)~~
-- [ ] Compose Multiplatform 프로젝트 골격 (Android 앱 + iOS 앱 셸 + `shared`)
+- [x] ~~Compose Multiplatform 골격: `:shared`(App, 내비게이션, DI 조립, iOS 진입점 `MainViewController`) + Android 앱은 `App()`만 호출~~
+- [ ] iOS 앱 셸 (Xcode 프로젝트에서 `Shared` 프레임워크와 `MainViewController` 연결, Xcode 필요)
 - [ ] **iOS 지구본 시험 구현**: SwiftUI Mapbox 지구본을 Compose 화면에 삽입하고, 나라 탭 이벤트를 `shared`로 전달하는지 확인 (구조 검증용, 가장 먼저)
 - [x] ~~`core:model`을 KMP 모듈로 전환하고 API v2 도메인으로 재작성 (kotlinx-datetime)~~
 - [x] ~~`core:network`: Retrofit → Ktor Client (Bearer 토큰 자동 갱신, 공통 오류 `ApiException`)~~
 - [x] ~~`core:data`: KMP 전환 (DataStore KMP, 플랫폼별 모듈은 `expect/actual`)~~
 - [x] ~~DI: Hilt → Koin (Hilt는 KMP 미지원)~~
-- [ ] 화면 모듈(`feature:*`, `core:ui`)을 Compose Multiplatform으로 전환 (지도 화면은 지구본 인터페이스 뒤로 분리)
+- [x] ~~`core:ui`, `feature:map`, `feature:add-record`를 Compose Multiplatform으로 전환 (Coil 3, JetBrains Lifecycle·Navigation, Koin Compose)~~
+- [ ] `feature:records`·`schedule`·`profile`은 화면을 만들 때 KMP 모듈로 전환 (현재 코드 없음)
 - [x] ~~툴체인 업그레이드: Kotlin 2.5, AGP 9.5 (Android KMP 플러그인, 내장 Kotlin), Gradle 9.8, compileSdk 37.1, 라이브러리 최신화~~
-- [ ] iOS `CountryRepository` 구현 (앱 번들의 countries.geojson 읽기, 현재는 빈 결과)
+- [ ] iOS에서 countries.geojson 읽기 (`CountryRepository`, `CountryGeoJsonLoader` 모두 현재 빈 결과)
 - [x] ~~16KB 페이지 크기 대응: Mapbox `android-ndk27` 11.37, 모든 네이티브 라이브러리 16KB 정렬 확인~~
 - [ ] targetSdk 36 이상으로 올리기 (Play 출시 요건, 동작 변경 검토 필요)
-- [ ] 플랫폼 기능은 `expect/actual`로 분리 (EXIF, 권한, 사진 선택, 영상 썸네일)
-- [ ] 지구본 인터페이스 정의: 공통 화면은 "방문 국가 표시, 나라 탭 이벤트, 카메라 이동"만 알고, 그리기는 플랫폼 구현이 담당
+- [x] ~~사진 선택·카메라를 `expect/actual`로 분리 (`rememberMediaPicker`, iOS는 빈 구현)~~
+- [ ] 남은 플랫폼 기능 분리: EXIF, 영상 썸네일
+- [x] ~~지구본 인터페이스 `GlobeMapView` (expect): 하이라이트, 카메라 이동, 탭·롱탭 이벤트. Android는 Mapbox, iOS는 자리표시자~~
+- [ ] `GlobeMapView`에 방문 국가 표시(핀·색칠) 추가
 - [ ] Swift 전용 SDK 래퍼 방침 (Mapbox iOS, 카카오 iOS 로그인): Swift로 감싸 Kotlin에서 호출
 - [ ] 국가 데이터 단일화: `GlobeViewModel`이 assets를 직접 읽지 않고 `CountryRepository`만 쓰도록 변경
 - [ ] `countries.geojson` 단순화 (14.6MB → 약 1MB)
